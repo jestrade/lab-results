@@ -20,7 +20,8 @@
     "audit:deps": "npm audit --audit-level=high",
     "test:functions": "npm run sync:env && npm --prefix functions run build && npm --prefix functions test",
     "build:functions": "npm run sync:env && npm --prefix functions run build",
-    "sync:env": "node scripts/sync-env.mjs"
+    "sync:env": "node scripts/sync-env.mjs",
+    "check:browser": "playwright test"
   },
   "dependencies": {
     "@fontsource/plus-jakarta-sans": "^5.1.0",
