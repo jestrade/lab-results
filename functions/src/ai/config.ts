@@ -3,8 +3,9 @@
  *
  * Everything provider-specific is decided here, from environment variables, so
  * changing model or vendor is a config change and a redeploy — not a code
- * change. `AI_PROVIDER=gemini` today; adding `openai` or `anthropic` means
- * adding one file under `providers/` and one case in `registry.ts`.
+ * change. `AI_PROVIDER=gemini` (the default) or `AI_PROVIDER=ollama` for a
+ * self-hosted model; adding another vendor means adding one file under
+ * `providers/` and one case in `registry.ts`.
  *
  * ── Where the API key lives, and where it must not ───────────────────────
  *
@@ -29,10 +30,17 @@ import { defineSecret } from 'firebase-functions/params';
  */
 export const GEMINI_API_KEY = defineSecret('GEMINI_API_KEY');
 
-/** Secrets every AI-invoking function must declare in its runtime options. */
-export const AI_SECRETS = [GEMINI_API_KEY];
+/**
+ * Secrets every AI-invoking function must declare in its runtime options.
+ *
+ * Ollama needs no key, and declaring a secret makes the deploy fail when it
+ * has never been set — so a project that only runs Ollama would be forced to
+ * create a Gemini key it does not use. `functions/.env` is loaded when the CLI
+ * analyses the functions at deploy time, so `AI_PROVIDER` is readable here.
+ */
+export const AI_SECRETS = process.env.AI_PROVIDER === 'ollama' ? [] : [GEMINI_API_KEY];
 
-export type AiProviderId = 'gemini';
+export type AiProviderId = 'gemini' | 'ollama';
 
 export interface AiConfig {
   provider: AiProviderId;
@@ -48,11 +56,15 @@ export interface AiConfig {
    * redaction is mandatory rather than advisory.
    */
   contentUsedForTraining: boolean;
+  /** Where the Ollama server listens. Unused by other providers. */
+  ollamaBaseUrl: string;
 }
 
 const DEFAULTS = {
   provider: 'gemini' as AiProviderId,
   model: 'gemini-2.5-flash',
+  ollamaModel: 'llama3.1:8b',
+  ollamaBaseUrl: 'http://localhost:11434',
   maxOutputTokens: 2048,
   // Zero. Explanations of laboratory results should be reproducible, and a
   // model that phrases a range differently on each run is a support burden
@@ -77,25 +89,33 @@ function readFloat(name: string, fallback: number): number {
 }
 
 function isProviderId(value: string | undefined): value is AiProviderId {
-  return value === 'gemini';
+  return value === 'gemini' || value === 'ollama';
 }
 
 export function loadAiConfig(env: NodeJS.ProcessEnv = process.env): AiConfig {
   const provider = isProviderId(env.AI_PROVIDER) ? env.AI_PROVIDER : DEFAULTS.provider;
 
-  // Default to "yes, it may be trained on", because that is what the free tier
-  // does and an unset variable most likely means nobody has enabled billing.
-  // The safe default for a privacy flag is the pessimistic one.
-  const contentUsedForTraining = env.GEMINI_BILLING_ENABLED !== 'true';
+  // Gemini: default to "yes, it may be trained on", because that is what the
+  // free tier does and an unset variable most likely means nobody has enabled
+  // billing. The safe default for a privacy flag is the pessimistic one.
+  // Ollama is self-hosted: the content never reaches a vendor that could train on it.
+  const contentUsedForTraining =
+    provider === 'ollama' ? false : env.GEMINI_BILLING_ENABLED !== 'true';
+
+  const model =
+    provider === 'ollama'
+      ? env.OLLAMA_MODEL?.trim() || DEFAULTS.ollamaModel
+      : env.GEMINI_MODEL?.trim() || DEFAULTS.model;
 
   return {
     provider,
-    model: env.GEMINI_MODEL?.trim() || DEFAULTS.model,
+    model,
     maxOutputTokens: readInt('AI_MAX_OUTPUT_TOKENS', DEFAULTS.maxOutputTokens),
     temperature: readFloat('AI_TEMPERATURE', DEFAULTS.temperature),
     timeoutMs: readInt('AI_TIMEOUT_MS', DEFAULTS.timeoutMs),
     maxRetries: readInt('AI_MAX_RETRIES', DEFAULTS.maxRetries),
     contentUsedForTraining,
+    ollamaBaseUrl: env.OLLAMA_BASE_URL?.trim() || DEFAULTS.ollamaBaseUrl,
   };
 }
 
