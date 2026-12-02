@@ -25,6 +25,7 @@ import * as logger from 'firebase-functions/logger';
 
 import { loadAiConfig, resolveApiKey, type AiConfig } from './config';
 import { createGeminiProvider } from './providers/gemini';
+import { createOllamaProvider } from './providers/ollama';
 import { redact, redactionTotal } from './redaction';
 import type { AiGenerateOptions, AiProvider, AiResult } from './types';
 
@@ -65,6 +66,9 @@ function createProvider(config: AiConfig): AiProvider {
   switch (config.provider) {
     case 'gemini':
       return createGeminiProvider(config, resolveApiKey('gemini'));
+    case 'ollama':
+      // No key: Ollama has no auth of its own. See providers/ollama.ts.
+      return createOllamaProvider(config);
     default: {
       // Exhaustiveness: adding an id to AiProviderId without a case here is a
       // compile error, not a runtime surprise.
@@ -85,7 +89,12 @@ let cached: { provider: AiProvider; config: AiConfig } | undefined;
 export function getAiProvider(): AiProvider {
   const config = loadAiConfig();
 
-  if (cached && cached.config.provider === config.provider && cached.config.model === config.model) {
+  if (
+    cached &&
+    cached.config.provider === config.provider &&
+    cached.config.model === config.model &&
+    cached.config.ollamaBaseUrl === config.ollamaBaseUrl
+  ) {
     return cached.provider;
   }
 

@@ -57,4 +57,26 @@ describe('loadAiConfig', () => {
       );
     }
   });
+
+  it('selects Ollama with its own model and server', () => {
+    const config = loadAiConfig(
+      env({ AI_PROVIDER: 'ollama', OLLAMA_MODEL: 'qwen2.5:7b', OLLAMA_BASE_URL: 'http://gpu:11434' }),
+    );
+    expect(config.provider).toBe('ollama');
+    expect(config.model).toBe('qwen2.5:7b');
+    expect(config.ollamaBaseUrl).toBe('http://gpu:11434');
+  });
+
+  it('gives Ollama a local default model and server', () => {
+    const config = loadAiConfig(env({ AI_PROVIDER: 'ollama', GEMINI_MODEL: 'gemini-2.5-pro' }));
+    // GEMINI_MODEL left over in .env must not be sent to Ollama.
+    expect(config.model).toBe('llama3.1:8b');
+    expect(config.ollamaBaseUrl).toBe('http://localhost:11434');
+  });
+
+  it('reports Ollama content as never used for training', () => {
+    // Self-hosted: the text never reaches a vendor that could train on it,
+    // whatever the Gemini billing flag says.
+    expect(loadAiConfig(env({ AI_PROVIDER: 'ollama' })).contentUsedForTraining).toBe(false);
+  });
 });

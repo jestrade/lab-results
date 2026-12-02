@@ -160,7 +160,7 @@ Swapping provider is three edits; see [docs/ai.md](docs/ai.md).
 | **Styling** | Plain CSS with design tokens (`src/styles`), Plus Jakarta Sans, Phosphor icons |
 | **Backend** | Cloud Functions v2 on Node 22, firebase-admin |
 | **Data** | Cloud Firestore, Cloud Storage, Firebase Auth |
-| **AI** | Google Gemini via `@google/genai`, behind a provider interface |
+| **AI** | Google Gemini via `@google/genai`, or self-hosted Ollama, behind a provider interface |
 | **PDF** | `pdf-parse` reads the text inside the function; the browser frames the stored file from Storage rather than rendering it itself |
 | **Tests** | Vitest + Testing Library (unit and component), Playwright + axe-core (end-to-end and accessibility) |
 | **Static checks** | ESLint 9 flat config, `tsc --noEmit`, `npm audit`, gitleaks in CI |
@@ -214,8 +214,10 @@ firebase functions:secrets:set GEMINI_API_KEY
 | `VITE_SENTRY_ENVIRONMENT` | `development` | |
 | `VITE_APP_VERSION` | `dev` | CI sets the commit SHA, so an error report names a build |
 | `VITE_GA_MEASUREMENT_ID` | blank | GA4 id. Blank disables analytics completely — no script fetched, no request made, which is how local development and the test suite run. What is sent is deliberately narrow: route *patterns* (`/variables/:variableId`, never `/variables/hemoglobin`), no user id, no advertising signals. The header of `src/lib/analytics.ts` explains why that is not optional in an app whose URLs name laboratory tests |
-| `AI_PROVIDER` | `gemini` | Selects the provider in the registry |
+| `AI_PROVIDER` | `gemini` | Selects the provider in the registry: `gemini` or `ollama` (self-hosted, see [docs/ai.md](docs/ai.md#using-ollama-instead-of-gemini)) |
 | `GEMINI_MODEL` | `gemini-2.5-flash` | |
+| `OLLAMA_MODEL` | `llama3.1:8b` | Only with `AI_PROVIDER=ollama` |
+| `OLLAMA_BASE_URL` | `http://localhost:11434` | Only with `AI_PROVIDER=ollama`. Must be reachable from the functions |
 | `GEMINI_BILLING_ENABLED` | `false` | Set true **only** after enabling billing on the Gemini project. On the free tier Google's terms allow submitted content to be used to improve their products; leaving this false makes the app report that truthfully in the metadata attached to every AI statement |
 | `AI_MAX_OUTPUT_TOKENS` | `2048` | |
 | `AI_TEMPERATURE` | `0` | |

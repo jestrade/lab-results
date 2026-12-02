@@ -49,7 +49,7 @@ Firebase SDK.
 | `VITE_USE_FIREBASE_EMULATORS` | `true` routes Auth/Firestore/Storage to the local suite |
 | `VITE_SENTRY_DSN` | Leave blank to disable error reporting entirely |
 | `VITE_GA_MEASUREMENT_ID` | GA4 id. Leave blank to disable analytics entirely |
-| `AI_PROVIDER`, `GEMINI_MODEL` | AI provider and model selection — see [ai.md](ai.md) |
+| `AI_PROVIDER`, `GEMINI_MODEL`, `OLLAMA_MODEL`, `OLLAMA_BASE_URL` | AI provider and model selection — see [ai.md](ai.md) |
 | `GEMINI_API_KEY` | **Server-only.** Emulator reads it here; deploys read Secret Manager |
 
 ## Two ways to run

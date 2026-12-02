@@ -1,8 +1,9 @@
 # AI provider
 
 All AI work runs through one narrow interface, `AiProvider`. Nothing above that
-interface knows which model is answering. Today it is **Gemini 2.5 Flash**;
-changing that is a config change, and changing *vendor* is one new file.
+interface knows which model is answering. The default is **Gemini 2.5 Flash**;
+**Ollama** is available as a self-hosted alternative (see below). Changing model
+or provider is a config change, and adding a *vendor* is one new file.
 
 > **The API key never reaches the browser.** Every AI call is made from a Cloud
 > Function. The web app has no code path that could hold the key, and it must
@@ -20,7 +21,48 @@ GEMINI_MODEL=gemini-2.5-pro
 No code changes. `gemini-2.5-flash-lite` is cheaper (\$0.10/\$0.40 per 1M tokens
 vs \$0.30/\$2.50); `gemini-2.5-pro` is stronger and ~4x the input cost.
 
-## Swapping the provider
+## Using Ollama instead of Gemini
+
+[Ollama](https://ollama.com) runs open models on a machine you control. Report
+text never reaches a third-party AI vendor, no API key is needed, and the
+"content may be used for training" flag is always `false`.
+
+1. Install Ollama and pull a model:
+
+   ```bash
+   ollama pull llama3.1:8b
+   ```
+
+2. In the root `.env`:
+
+   ```
+   AI_PROVIDER=ollama
+   OLLAMA_MODEL=llama3.1:8b
+   OLLAMA_BASE_URL=http://localhost:11434
+   ```
+
+3. `npm run sync:env`, then start the emulator.
+4. Call `aiHealthCheck` as an admin to confirm the server answers.
+
+Things to know:
+
+- **Reachability.** `localhost` works with the Functions emulator on the same
+  machine. A *deployed* Cloud Function cannot reach your laptop: set
+  `OLLAMA_BASE_URL` to a server it can reach. Ollama has no authentication of
+  its own, so do not expose it on the open internet.
+- **No secret needed.** With `AI_PROVIDER=ollama`, functions stop declaring
+  `GEMINI_API_KEY`, so a deploy does not require it to exist.
+- **Speed and quality.** A local 7–8B model is slower and less accurate than
+  Gemini Flash, especially on long reports. Raise `AI_TIMEOUT_MS` if calls time
+  out, and check extraction results before relying on them. Larger models
+  (e.g. `qwen2.5:14b`, `llama3.3:70b`) do better if the hardware allows.
+- **Structured output.** Response schemas are passed as Ollama's `format`,
+  converted from Gemini's OpenAPI dialect (`nullable: true` becomes a
+  `["type", "null"]` union) so the model can leave missing fields empty
+  instead of inventing values. Requires Ollama 0.5 or later.
+- **Redaction still applies.** The redaction wrapper sits above every provider.
+
+## Adding another provider
 
 Three steps, none of which touch the pipeline, the prompts or the data model:
 
@@ -42,6 +84,8 @@ a compile error rather than a runtime surprise.
 | `ai/redaction.ts` | Identifier stripping before anything leaves the process. |
 | `ai/prompts.ts` | Versioned templates and the shared safety preamble. |
 | `ai/providers/gemini.ts` | The only file that knows Gemini exists. |
+| `ai/providers/ollama.ts` | The only file that knows Ollama exists. |
+| `ai/providers/transport.ts` | Timeout and retry shared by the providers. |
 | `ai/healthCheck.ts` | Admin-only connectivity probe. |
 
 ## The redaction guarantee
